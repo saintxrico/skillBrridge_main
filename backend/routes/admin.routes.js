@@ -1,14 +1,9 @@
 import express from "express";
-import { dashboardData, fetchAllJobs, fetchUsers } from "../controllers/admin.controller.js";
+import { dashboardData, fetchUsers } from "../controllers/admin.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 
-const router = express.Router();
 
-//dahboard data
-router.get("/dashboard",
-    authMiddleware.verifyToken,
-    authMiddleware.authorizeRole("admin"),
-    dashboardData);
+const router = express.Router();
 
 //fetch users
 router.get("/all-users",
@@ -16,10 +11,9 @@ router.get("/all-users",
     authMiddleware.authorizeRole("admin"),
     fetchUsers);
 
-//fetch all jobs
-router.get("/all-jobs",
+//dashboard data
+router.get("/dashboard", 
     authMiddleware.verifyToken,
     authMiddleware.authorizeRole("admin"),
-    fetchAllJobs);
-
+    dashboardData);
 export default router;

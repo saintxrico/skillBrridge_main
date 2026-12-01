@@ -42,7 +42,7 @@ export const loginUser = async (req, res) => {
     //create token
     const token = jwt.sign(
       {
-        id: user._id,
+        userId: user._id,
         role: user.role,
       },
       process.env.JWT_SECRET,
@@ -52,7 +52,7 @@ export const loginUser = async (req, res) => {
     );
 
     //create a cookie
-    res.cookie("skillBridge", token, {
+    res.cookie("sBridge", token, {
       httpOnly: true,
       secure: true,
       sameSite: "none",
@@ -74,20 +74,19 @@ export const loginUser = async (req, res) => {
   }
 };
 
-//check cookie
 export const checkCookie = async (req, res) => {
   try {
-    const token = req.cookies.skillBridge;
-
-    if (token) {
+    const cookie = req.cookies.sBridge;
+    if (cookie) {
       return res.status(200).json({
         message: true
       });
     }
-    return res.status(200).json({
-      message: false
-    });
-
+    else {
+      return res.status(200).json({
+        message: false
+      })
+    }
   }
   catch (error) {
     console.log(error);
@@ -98,10 +97,11 @@ export const checkCookie = async (req, res) => {
   }
 };
 
-export const getUserDetails = async (req, res) => {
+export const getUserData = async (req, res) => {
   try {
     const { user } = req;
-    res.status(200).json({
+    //console.log(user);
+    return res.status(200).json({
       success: true,
       user
     });
@@ -109,59 +109,51 @@ export const getUserDetails = async (req, res) => {
   catch (error) {
     return res.status(500).json({
       success: false,
-      message: "Something Went wrong!"
+      message: "Something went wrong!"
     });
   }
 };
 
 export const logoutUser = async (req, res) => {
   try {
-    res.clearCookie("skillBridge", {
+    res.clearCookie("sBridge", {
       httpOnly: true,
       secure: true,
       sameSite: "none",
       path: "/",
     });
-
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
-      message: "Logged Out!"
-    });
+      message: "You have been Logged Out! "
+    })
   }
   catch (error) {
-    console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
-    })
+    });
   }
 };
 
-//change avatar
 export const changeAvatar = async (req, res) => {
   try {
     const { user } = req;
-
     const { file } = req;
-
     if (!file) {
       return res.status(400).json({
         success: false,
-        message: "No image selected"
+        message: "No image has been selected!"
       });
     }
-    
-    user.avatar  = file.path;
-    await user.save();
+    user.avatar = file.path;
 
+    await user.save();
     return res.status(201).json({
       success: true,
-      message: "Avatar updated"
+      message: "Image upload success!"
     });
-
   }
   catch (error) {
-    //console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
@@ -169,35 +161,84 @@ export const changeAvatar = async (req, res) => {
   }
 };
 
+export const changePassword = async(req, res)=>{
+  try {
+    const { password, confirmPassword, newPassword } = req.body;
+
+    if(!password || !confirmPassword || !newPassword){
+      return res.status(400).json({
+        success: false,
+        message: "All fields required"
+      });
+    }
+
+    //checj passwors
+    const isMatch = await User.findOne({password});
+    
+
+  } catch (error) {
+    //console.log(error);
+    return res.status(500).json({
+      success: false,
+      message: "Something wemt wrong"
+    });
+  }
+};
 
 //fetch job details
 export const jobDetails = async(req, res)=>{
   try{
-    const jobId = req.params.id;
+   const jobDetails = await Job.findById(req.params.id);
+    //console.log(jobDetails);
 
-    if(!jobId){
+    if(!jobDetails){
       return res.status(404).json({
         success: false,
-        message: "Job not found"
+        message: "Job does not exist"
       });
     }
 
-    const jobInfo = await Job.findById(jobId);
-    //console.log(jobInfo);
-
     return res.status(200).json({
       success: true,
-      jobInfo
+      jobDetails
     });
-
   }
   catch(error){
-    //console.log(error);
+    console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
     });
   }
-}
+};
 
+//published jobs
+export const fetchPublishedJobs = async (req, res) => {
+    try {
+
+        const jobs = await Job.find({
+            paymentStatus: "paid",
+            isPublished: true,
+            deadline: { $gt: new Date() }
+        })
+        .select(
+            "jobTitle companyName location employmentType jobDescription jobRequirements experience deadline"
+        )
+        .sort({ createdAt: -1 });
+
+        return res.status(200).json({
+            success: true,
+            count: jobs.length,
+            jobs
+        });
+
+    } catch (error) {
+
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+
+    }
+};
 

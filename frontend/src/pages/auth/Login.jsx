@@ -3,17 +3,15 @@ import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
-import { useSelector, useDispatch } from "react-redux";
-import { authActions } from "../../store/auth.js";
-import { getDashboardPath } from "../../utils/roles.js";
+import { useDispatch, useSelector } from "react-redux";
+import { authActions } from "../../../store/auth";
 
 const Login = () => {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const redirect = useNavigate();
-    const backendLink = useSelector((state)=>state.prod.link);
-    //console.log(backendLink);
+    const backendLink = useSelector((state) => state.prod.link);
     const dispatch = useDispatch();
 
     const userLogin = async (e) => {
@@ -23,20 +21,27 @@ const Login = () => {
             const response = await axios.post(`${backendLink}/api/v1/auth/login`, userData, {
                 withCredentials: true
             });
-            
-            // Load the full user (including role) so route guards have it,
-            // then send them to the dashboard that matches their role.
-            const details = await axios.get(`${backendLink}/api/v1/auth/user-details`, {
-                withCredentials: true
-            });
-            const user = details.data.user;
 
-            dispatch(authActions.login(user));
-            redirect(getDashboardPath(user.role), { replace: true });
+            dispatch(authActions.login());
+            //redirect to specific dashbaord
+            switch (response.data.user) {
+                case "admin":
+                    redirect("/admin");
+                    break;
+                case "employer":
+                    redirect("/employer");
+                    break;
+                case "jobseeker":
+                    redirect("/job-seeker");
+                    break;
+                default:
+                    redirect("/login");
+                    break;
+            }
             //console.log(response.data.user);
             toast.success(response.data.message);
         } catch (error) {
-            toast.error(error.response?.data?.message || "Something went wrong");
+            toast.error(error.response.data.message);
         }
     }
 
@@ -84,7 +89,7 @@ const Login = () => {
                                             placeholder="e.g. james@gmail.com"
                                             className="form-control"
                                             value={email}
-                                            onChange={(e)=>setEmail(e.target.value)}
+                                            onChange={(e) => setEmail(e.target.value)}
                                         />
                                     </div>
 
@@ -99,7 +104,7 @@ const Login = () => {
                                             placeholder="Enter your password"
                                             className="form-control"
                                             value={password}
-                                            onChange={(e)=>setPassword(e.target.value)}
+                                            onChange={(e) => setPassword(e.target.value)}
                                         />
                                     </div>
 

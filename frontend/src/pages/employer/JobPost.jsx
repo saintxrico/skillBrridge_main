@@ -1,49 +1,42 @@
 import { useState } from "react";
-import axios from "axios";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
 
 const JobPost = () => {
 
-    const backendUlr = useSelector((state) => state.prod.link);
-    const redirect = useNavigate();
-
-    const [jobTitle, setTitle] = useState("");
+    const [jobTitle, setJobTitle] = useState("");
     const [location, setLocation] = useState("");
     const [employmentType, setType] = useState("");
-    const [jobDescription, setDescription] = useState("");
-    const [experience, setExperience] = useState("");
-    const [deadline, setDeadline] = useState("");
+    const [jobDescription, setDecription] = useState("");
     const [jobRequirements, setRequirements] = useState("");
+    const [experience, setExperience] = useState("");
+    const [deadline, setDeadline] = useState();
+    const [loading, setLoading] = useState(false);
 
+    const backendLink = useSelector((state) => state.prod.link);
+    const redirect = useNavigate();
 
-    //post job
-    const createJob = async(e)=>{
+    const createJob = async (e) => {
         e.preventDefault();
-
-        const jobDetails = { jobTitle, location, employmentType, jobDescription, experience, deadline, jobRequirements };
-
-        try 
-        {
-            const response = await axios.post(`${backendUlr}/api/v1/employer/post-job`, jobDetails, {
+        const jobDetails = { jobTitle, location, employmentType, jobDescription, jobRequirements, experience, deadline };
+        try {
+            setLoading(true);
+            const response = await axios.post(`${backendLink}/api/v1/employer/post-job`, jobDetails, {
                 withCredentials: true
             });
 
-            redirect("/employer/jobs");
-            toast.success(response?.data.message);
-
-            setTitle(""),
-            setLocation(""),
-            setType(""),
-            setDescription(""),
-            setExperience(""),
-            setDeadline(""),
-            setRequirements("")
-        } 
-        catch (error) 
-        {
-            toast.error(error.response?.data.message);
+            redirect("/employer/jobs")
+            toast.success(response.data.message);
+        }
+        catch (error) {
+            //console.log(error.response)
+            toast.error(error.response.data?.message);
+            setLoading(false);
+        }
+        finally {
+            setLoading(false);
         }
     }
 
@@ -65,7 +58,7 @@ const JobPost = () => {
                             className="form-control"
                             placeholder="e.g. Frontend Developer"
                             value={jobTitle}
-                            onChange={(e) => setTitle(e.target.value)}
+                            onChange={(e) => setJobTitle(e.target.value)}
                         />
                     </div>
 
@@ -103,7 +96,7 @@ const JobPost = () => {
                             rows="4"
                             placeholder="Describe the role and responsibilities..."
                             value={jobDescription}
-                            onChange={(e) => setDescription(e.target.value)}
+                            onChange={(e) => setDecription(e.target.value)}
                         ></textarea>
                     </div>
 
@@ -144,13 +137,26 @@ const JobPost = () => {
                         />
                     </div>
 
-                    <button
-                        type="submit"
-                        className="btn text-white px-4"
-                        style={{ backgroundColor: "#3368A0" }}
-                    >
-                        Publish Job
-                    </button>
+                    {
+                        !loading ? (
+                            <button
+                                type="submit"
+                                className="btn text-white px-4"
+                                style={{ backgroundColor: "#3368A0" }}
+                            >
+                                Publish Job
+                            </button>
+                        ) : (
+                            <button
+                                type="submit"
+                                dsiabled
+                                className="btn text-white px-4"
+                                style={{ backgroundColor: "#d0e418" }}
+                            >
+                                Publishing Job  . . .
+                            </button>
+                        )
+                    }
                 </div>
             </form>
         </div>

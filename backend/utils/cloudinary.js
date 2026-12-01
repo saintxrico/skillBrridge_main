@@ -13,8 +13,8 @@ cloudinary.config({
 const storage = new CloudinaryStorage({
   cloudinary,
   params: {
-    folder: "skill-bridge",
-    allowed_formats: ["jpg", "png", "jpeg", "avif"],
+    folder: "avatarImages",
+    allowed_formats: ["jpg", "png", "jpeg"],
 
     public_id: (req, file) => {
       const originalName = file.originalname.split(".")[0];

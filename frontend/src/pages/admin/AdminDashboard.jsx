@@ -1,28 +1,29 @@
 import axios from "axios";
-import { useState, useEffect } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-
+import { useSelector } from "react-redux";
 
 const AdminDashboard = () => {
 
-    const [datas, setDatas] = useState(null);
+    const [datas, setData] = useState([]);
     const backendLink = useSelector((state) => state.prod.link);
 
     useEffect(() => {
-        const dashboardData = async () => {
+        const fetchData = async () => {
             try {
                 const response = await axios.get(`${backendLink}/api/v1/admin/dashboard`, {
                     withCredentials: true
                 });
-                //console.log(response?.data);
-                setDatas(response?.data);
+
+                setData(response?.data);
+
+                //console.log(response.data);
             }
             catch (error) {
-                toast.error(error.response?.data.message || "Cannot fetch data");
+                toast.error(error?.response.data.message || "Cannot fetch details");
             }
         }
-        dashboardData();
+        fetchData();
     }, [backendLink])
 
     return (
@@ -40,9 +41,7 @@ const AdminDashboard = () => {
                         <p className="text-muted mb-2">Total Jobs</p>
                         {
                             datas ? (
-                                <h3 className="fw-bold mb-0">
-                                    {datas.jobCount}
-                                </h3>
+                                <h3 className="fw-bold mb-0">{datas.jobData}</h3>
                             ) : (
                                 <h3 className="fw-bold mb-0">--</h3>
                             )
@@ -56,11 +55,7 @@ const AdminDashboard = () => {
                         <p className="text-muted mb-2">Employers</p>
                         {
                             datas ? (
-                                <h3 className="fw-bold mb-0">
-                                    {
-                                        datas.employerCount
-                                    }
-                                </h3>
+                                <h3 className="fw-bold mb-0">{datas.employerData}</h3>
                             ) : (
                                 <h3 className="fw-bold mb-0">--</h3>
                             )
@@ -74,11 +69,7 @@ const AdminDashboard = () => {
                         <p className="text-muted mb-2">Job Seekers</p>
                         {
                             datas ? (
-                                <h3 className="fw-bold mb-0">
-                                    {
-                                        datas.jobSeeker
-                                    }
-                                </h3>
+                                <h3 className="fw-bold mb-0">{datas.userData}</h3>
                             ) : (
                                 <h3 className="fw-bold mb-0">--</h3>
                             )

@@ -3,7 +3,6 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
 
 const Jobs = () => {
 
@@ -19,13 +18,13 @@ const Jobs = () => {
                 setLoading(true);
 
                 const response = await axios.get(
-                    `${backendLink}/api/v1/admin/all-jobs`,
+                    `${backendLink}/api/v1/jobseeker/all-jobs`,
                     {
                         withCredentials: true
                     }
                 );
 
-                setJobs(response?.data?.allJobs || []);
+                setJobs(response?.data?.jobs || []);
 
             } catch (error) {
 
@@ -155,8 +154,6 @@ const Jobs = () => {
                                                 {job.jobDescription?.length > 150 && "..."}
                                             </p>
 
-                                            
-
                                         </div>
 
 
@@ -183,13 +180,13 @@ const Jobs = () => {
                                                     )}
                                                 </div>
 
-                                                <Link
+                                                <button
                                                     className="btn btn-outline-primary btn-sm px-4"
-                                                    to={`/job-details/${job._id}`}
+                                                    onClick={() => console.log("Selected job:", job._id)}
                                                 >
                                                     View Details
                                                     <i className="bi bi-arrow-right ms-2"></i>
-                                                </Link>
+                                                </button>
 
                                             </div>
 

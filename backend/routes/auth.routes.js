@@ -1,35 +1,30 @@
 import express from "express";
-import { 
+import {
     changeAvatar,
+    checkCookie,
+    getUserData,
     jobDetails,
-    checkCookie, 
-    getUserDetails, 
-    loginUser, 
-    logoutUser} from "../controllers/auth.controller.js";
+    loginUser,
+    logoutUser
+} from "../controllers/auth.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
-import upload from "../middleware/image.midddleware.js";
+import upload from "../middleware/image.middleware.js";
 
 const router = express.Router();
 
 //login
 router.post("/login", loginUser);
-
 //check cookie
 router.get("/check-cookie", checkCookie);
 
-//fetch user details
-router.get("/user-details", 
+router.get("/user-details",
     authMiddleware.verifyToken,
-    getUserDetails);
-
-//logout user
+    getUserData);
 router.post("/logout", logoutUser);
-
-
 //change avatar
 router.patch("/change-avatar", 
     authMiddleware.verifyToken,
-    upload.single("profile"),
+    upload.single("image"),
     changeAvatar);
 
 //fetch job details

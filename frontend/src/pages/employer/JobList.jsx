@@ -25,7 +25,7 @@ const JobList = () => {
         const fetchJobs = async () => {
             try {
                 const response = await axios.get(
-                    `${backendLink}/api/v1/employer/employer-jobs`,
+                    `${backendLink}/api/v1/employer/fetch-jobs`,
                     { withCredentials: true }
                 );
 

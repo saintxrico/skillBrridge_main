@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { FaUserCircle, FaCamera } from "react-icons/fa";
-import axios from "axios";
 import toast from "react-hot-toast";
+import axios from "axios";
 import { useSelector } from "react-redux";
 
 const EmployerSettings = () => {
 
     const [preview, setPreview] = useState("");
     const [avatar, setAvatar] = useState("");
-    const backendUrl = useSelector((state) => state.prod.link);
-    const [loading, setLoading] = useState(false);
+    const backendLink = useSelector((state) => state.prod.link);
     const userData = useSelector((state) => state.auth.user);
+    const [loading, setLoading] = useState(false);
 
-    //show an image preview
+
     const handlePreview = (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -20,22 +20,18 @@ const EmployerSettings = () => {
         setPreview(URL.createObjectURL(file));
     }
 
-    //upload the avatar
     const handleAvatar = async () => {
-
         const imageUpload = new FormData();
-        imageUpload.append("profile", avatar);
 
+        imageUpload.append("image", avatar);
         try {
             setLoading(true);
-            const response = await axios.patch(`${backendUrl}/api/v1/auth/change-avatar`, imageUpload, {
+            const response = await axios.patch(`${backendLink}/api/v1/auth/change-avatar`, imageUpload, {
                 withCredentials: true
             });
-
-            toast.success(response.data.message);
-        }
-        catch (error) {
-            toast.error(error.response.data.message);
+            toast.success(response?.data.message);
+        } catch (error) {
+            toast.error(error.response?.data.message);
             setLoading(false);
         }
         finally {
@@ -53,7 +49,7 @@ const EmployerSettings = () => {
                 </p>
             </div>
 
-            {/* Profile Picture */}
+            {/* Company Logo */}
             <div className="card shadow-sm border-0 p-4 mb-4">
 
                 <h5 className="fw-semibold mb-3">Company Logo</h5>
@@ -87,7 +83,9 @@ const EmployerSettings = () => {
                                         <img
                                             src={userData?.avatar}
                                             className="w-100 h-100"
-                                            style={{ objectFit: "cover" }}
+                                            style={{
+                                                objectFit: "cover"
+                                            }}
                                         />
                                     ) : (
                                         <FaUserCircle
@@ -96,7 +94,6 @@ const EmployerSettings = () => {
                                         />
                                     )
                                 }
-
                             </label>
                         </div>
 
@@ -109,16 +106,7 @@ const EmployerSettings = () => {
                         />
 
                         {
-                            loading ? (
-                                <button
-                                    disabled
-                                    type="button"
-                                    className="btn btn-warning btn-sm mt-3"
-                                >
-                                    <FaCamera className="me-2" />
-                                    Changing Avatar . . .
-                                </button>
-                            ) : (
+                            !loading ? (
                                 <button
                                     onClick={handleAvatar}
                                     type="button"
@@ -126,6 +114,15 @@ const EmployerSettings = () => {
                                 >
                                     <FaCamera className="me-2" />
                                     Change Avatar
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    disabled
+                                    className="btn btn-warning btn-sm mt-3"
+                                >
+                                    <FaCamera className="me-2" />
+                                    Uploading Image . . .
                                 </button>
                             )
                         }
@@ -142,7 +139,7 @@ const EmployerSettings = () => {
                             </h5>
 
                             <p className="text-muted small mb-2">
-                                Upload a company logo to help jobseekers
+                                Upload a Company Logo to help employers
                                 recognize you.
                             </p>
 

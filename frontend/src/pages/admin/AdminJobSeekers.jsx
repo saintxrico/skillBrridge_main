@@ -25,7 +25,7 @@ const AdminJobSeeker = () => {
                 );
 
                 setJobSeekers(
-                    response?.data?.jobSeekerList || []
+                    response?.data?.allUsers?.jobSeeker || []
                 );
 
             } catch (error) {

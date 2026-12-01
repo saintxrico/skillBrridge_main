@@ -1,7 +1,6 @@
 
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { getDashboardPath } from "../utils/roles";
 
 const Navbar = () => {
 
@@ -70,7 +69,13 @@ const Navbar = () => {
                             </span>
 
                             <Link
-                                to={getDashboardPath(user?.role)}
+                                to={
+                                    user?.role === "admin"
+                                        ? "/admin"
+                                        : user?.role === "employer"
+                                        ? "/employer"
+                                        : "/job-seeker"
+                                }
                                 className="btn btn-primary px-4"
                             >
                                 View Dashboard

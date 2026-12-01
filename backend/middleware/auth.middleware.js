@@ -3,36 +3,35 @@ import User from "../models/user.model.js";
 
 export const authMiddleware = {
     verifyToken: async (req, res, next) => {
-        const token = req.cookies.skillBridge;
-
+        const token = req.cookies.sBridge;
         if (!token) {
             return res.status(401).json({
                 success: false,
-                message: "You have to be logged in"
+                message: "You have to be logged in First"
             });
         }
         try {
-            const decoded = jwt.verify(token, process.env.JWT_SECRET); 
-
-            //fetch user details as per the id in the decode token
-            const user = await User.findById(decoded.id);
+            //get user details from tojken
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            //find user details as per the info in decoded const
+            const user = await User.findById(decoded.userId);
 
             if (!user) {
-                return res.status(401).json({
+                return res.status(404).json({
                     success: false,
-                    message: "User no longer exists"
-                });
+                    message: "User not found",
+                })
             }
 
-            //make user details available to all other contrllers
+            //make user details available to all oyther controllers
             req.user = user;
             next();
+
         }
         catch (error) {
-            // expired / tampered token is an auth problem (401), not a server error
-            return res.status(401).json({
+            return res.status(500).json({
                 success: false,
-                message: "Session expired, please log in again"
+                message: "Something went wrong"
             });
         }
     },
@@ -41,7 +40,7 @@ export const authMiddleware = {
             if (req.user.role !== role) {
                 return res.status(403).json({
                     success: false,
-                    message: "Unauthorised Operation"
+                    message: "Unauthorised Permission"
                 });
             }
             next();

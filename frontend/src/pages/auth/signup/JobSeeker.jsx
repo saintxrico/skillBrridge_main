@@ -2,8 +2,8 @@
 import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { Link, useNavigate } from "react-router-dom";
 
 const JobSeeker = () => {
 
@@ -12,7 +12,7 @@ const JobSeeker = () => {
     const [phone, setPhone] = useState("");
     const [password, setPassword] = useState("");
     const redirect = useNavigate();
-    const backendLink = useSelector((state)=>state.prod.link);
+    const backendLink = useSelector((state) => state.prod.link);
 
     const registerJobSeeker = async(e)=>{
         e.preventDefault();

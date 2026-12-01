@@ -7,24 +7,22 @@ const useFetch = (url) => {
     const [error, setError] = useState(null);
 
     useEffect(() => {
-        setTimeout(() => {
-            fetch(url)
-                .then((response) => {
-                    if (!response.ok) {
-                        throw Error("Cannot Fetch Data!");
-                    }
-                    return response.json(); //parsing 
-                })
-                .then((data) => {
-                    setAllData(data);
-                    setLoading(false);
-                    setError(null);
-                })
-                .catch((err) => {
-                    setError(err.message);
-                    setLoading(false);
-                });
-        }, 1000)
+        fetch(url)
+            .then((response) => {
+                if (!response.ok) {
+                    throw Error("Cannot Fetch Data!");
+                }
+                return response.json(); //parsing 
+            })
+            .then((data) => {
+                setAllData(data);
+                setLoading(false);
+                setError(null);
+            })
+            .catch((err) => {
+                setError(err.message);
+                setLoading(false);
+            });
     }, [url]);
 
     return { allData, loading, error }

@@ -1,13 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import api from '../api/client';
+import { useEffect, useState } from 'react';
+import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function JobSeekerDashboard() {
   const { user, logout } = useAuth();
   const [skills, setSkills] = useState([]);
   const [projects, setProjects] = useState([]);
+
   const [skillForm, setSkillForm] = useState({ name: '', level: 'Intermediate' });
   const [editingSkillId, setEditingSkillId] = useState(null);
+
   const [projectForm, setProjectForm] = useState({
     title: '',
     description: '',
@@ -15,77 +17,77 @@ export default function JobSeekerDashboard() {
     projectLink: '',
   });
   const [editingProjectId, setEditingProjectId] = useState(null);
-  const [mpesa, setMpesa] = useState({ phoneNumber: '254708374149', amount: 1 });
+
+  const [mpesaForm, setMpesaForm] = useState({ phoneNumber: '', amount: '1' });
   const [mpesaStatus, setMpesaStatus] = useState('');
 
-  const loadPortfolio = async () => {
-    const [sRes, pRes] = await Promise.all([
-      api.get('/portfolio/skills'),
-      api.get('/portfolio/projects'),
-    ]);
-    setSkills(sRes.data);
-    setProjects(pRes.data);
+  const fetchPortfolio = async () => {
+    const { data } = await api.get('/portfolio/me');
+    setSkills(data.skills || []);
+    setProjects(data.projects || []);
   };
 
   useEffect(() => {
-    loadPortfolio();
+    fetchPortfolio();
   }, []);
 
-  const submitSkill = async (e) => {
+  const handleSkillSubmit = async (e) => {
     e.preventDefault();
     if (editingSkillId) {
-      await api.put(`/portfolio/skills/${editingSkillId}`, skillForm);
+      const { data } = await api.put(`/portfolio/skills/${editingSkillId}`, skillForm);
+      setSkills(data);
       setEditingSkillId(null);
     } else {
-      await api.post('/portfolio/skills', skillForm);
+      const { data } = await api.post('/portfolio/skills', skillForm);
+      setSkills(data);
     }
     setSkillForm({ name: '', level: 'Intermediate' });
-    loadPortfolio();
   };
 
-  const deleteSkill = async (id) => {
-    await api.delete(`/portfolio/skills/${id}`);
-    loadPortfolio();
+  const handleDeleteSkill = async (id) => {
+    const { data } = await api.delete(`/portfolio/skills/${id}`);
+    setSkills(data);
   };
 
-  const submitProject = async (e) => {
+  const handleProjectSubmit = async (e) => {
     e.preventDefault();
     if (editingProjectId) {
-      await api.put(`/portfolio/projects/${editingProjectId}`, projectForm);
+      const { data } = await api.put(`/portfolio/projects/${editingProjectId}`, projectForm);
+      setProjects(data);
       setEditingProjectId(null);
     } else {
-      await api.post('/portfolio/projects', projectForm);
+      const { data } = await api.post('/portfolio/projects', projectForm);
+      setProjects(data);
     }
     setProjectForm({ title: '', description: '', technologies: '', projectLink: '' });
-    loadPortfolio();
   };
 
-  const deleteProject = async (id) => {
-    await api.delete(`/portfolio/projects/${id}`);
-    loadPortfolio();
+  const handleDeleteProject = async (id) => {
+    const { data } = await api.delete(`/portfolio/projects/${id}`);
+    setProjects(data);
   };
 
-  const triggerStkPush = async (e) => {
+  const handleMpesaPay = async (e) => {
     e.preventDefault();
     setMpesaStatus('Sending STK Push...');
     try {
-      const { data } = await api.post('/mpesa/stkpush', mpesa);
-      setMpesaStatus(`${data.message} (CheckoutRequestID: ${data.checkoutRequestID})`);
+      const { data } = await api.post('/mpesa/stkpush', mpesaForm);
+      setMpesaStatus(`Success: ${data.message} (Checkout ID: ${data.checkoutRequestID})`);
     } catch (err) {
-      setMpesaStatus(err.response?.data?.message || 'STK Push failed');
+      setMpesaStatus(`Error: ${err.response?.data?.message || err.message}`);
     }
   };
 
   return (
-    <div style={{ maxWidth: 900, margin: '2rem auto', fontFamily: 'sans-serif', padding: '0 1rem' }}>
+    <div style={{ maxWidth: 900, margin: '0 auto', padding: '1.5rem' }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2>Job Seeker Dashboard — {user?.name}</h2>
+        <h2>Job Seeker Portfolio — {user?.name}</h2>
         <button onClick={logout}>Logout</button>
       </header>
 
-      <section style={{ marginTop: 24 }}>
+      <section style={{ marginTop: '1.5rem' }}>
         <h3>Skills Management</h3>
-        <form onSubmit={submitSkill} style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <form onSubmit={handleSkillSubmit} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
           <input
             placeholder="Skill name (e.g. React)"
             value={skillForm.name}
@@ -105,33 +107,26 @@ export default function JobSeekerDashboard() {
         </form>
         <ul>
           {skills.map((s) => (
-            <li key={s._id} style={{ marginBottom: 6 }}>
+            <li key={s._id} style={{ marginBottom: '0.4rem' }}>
               <strong>{s.name}</strong> ({s.level}){' '}
-              <button
-                onClick={() => {
-                  setEditingSkillId(s._id);
-                  setSkillForm({ name: s.name, level: s.level });
-                }}
-              >
-                Edit
-              </button>{' '}
-              <button onClick={() => deleteSkill(s._id)}>Delete</button>
+              <button onClick={() => { setEditingSkillId(s._id); setSkillForm({ name: s.name, level: s.level }); }}>Edit</button>{' '}
+              <button onClick={() => handleDeleteSkill(s._id)}>Delete</button>
             </li>
           ))}
         </ul>
       </section>
 
-      <section style={{ marginTop: 32 }}>
+      <section style={{ marginTop: '2rem' }}>
         <h3>Projects Management</h3>
-        <form onSubmit={submitProject} style={{ display: 'grid', gap: 8, marginBottom: 12 }}>
+        <form onSubmit={handleProjectSubmit} style={{ display: 'grid', gap: '0.5rem', marginBottom: '1rem' }}>
           <input
-            placeholder="Project Title"
+            placeholder="Project title"
             value={projectForm.title}
             onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
             required
           />
           <textarea
-            placeholder="Project Description"
+            placeholder="Project description"
             value={projectForm.description}
             onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
             required
@@ -142,62 +137,52 @@ export default function JobSeekerDashboard() {
             onChange={(e) => setProjectForm({ ...projectForm, technologies: e.target.value })}
           />
           <input
-            placeholder="Project Link (optional)"
+            placeholder="Project link (optional)"
             value={projectForm.projectLink}
             onChange={(e) => setProjectForm({ ...projectForm, projectLink: e.target.value })}
           />
           <button type="submit">{editingProjectId ? 'Update Project' : 'Add Project'}</button>
         </form>
-        <ul>
-          {projects.map((p) => (
-            <li key={p._id} style={{ marginBottom: 12 }}>
-              <strong>{p.title}</strong> — {p.description}
-              <br />
-              <small>Tech: {(p.technologies || []).join(', ')}</small>{' '}
-              {p.projectLink && (
-                <>
-                  | <a href={p.projectLink} target="_blank" rel="noreferrer">View</a>
-                </>
-              )}
-              <br />
-              <button
-                onClick={() => {
-                  setEditingProjectId(p._id);
-                  setProjectForm({
-                    title: p.title,
-                    description: p.description,
-                    technologies: (p.technologies || []).join(', '),
-                    projectLink: p.projectLink || '',
-                  });
-                }}
-              >
-                Edit
-              </button>{' '}
-              <button onClick={() => deleteProject(p._id)}>Delete</button>
-            </li>
-          ))}
-        </ul>
+        {projects.map((p) => (
+          <div key={p._id} style={{ border: '1px solid #ddd', padding: '0.75rem', marginBottom: '0.75rem' }}>
+            <h4>{p.title}</h4>
+            <p>{p.description}</p>
+            <p><small>Tech: {(p.technologies || []).join(', ')}</small></p>
+            {p.projectLink && <p><a href={p.projectLink} target="_blank" rel="noreferrer">{p.projectLink}</a></p>}
+            <button onClick={() => {
+              setEditingProjectId(p._id);
+              setProjectForm({
+                title: p.title,
+                description: p.description,
+                technologies: (p.technologies || []).join(', '),
+                projectLink: p.projectLink || '',
+              });
+            }}>Edit</button>{' '}
+            <button onClick={() => handleDeleteProject(p._id)}>Delete</button>
+          </div>
+        ))}
       </section>
 
-      <section style={{ marginTop: 32, padding: 16, border: '1px solid #ddd', borderRadius: 8 }}>
-        <h3>Safaricom M-Pesa STK Push (Portfolio Verification Fee)</h3>
-        <form onSubmit={triggerStkPush} style={{ display: 'flex', gap: 8 }}>
+      <section style={{ marginTop: '2rem', borderTop: '1px solid #ccc', paddingTop: '1rem' }}>
+        <h3>Safaricom M-Pesa Payment (Daraja STK Push)</h3>
+        <form onSubmit={handleMpesaPay} style={{ display: 'flex', gap: '0.5rem' }}>
           <input
-            placeholder="Phone (2547XXXXXXXX)"
-            value={mpesa.phoneNumber}
-            onChange={(e) => setMpesa({ ...mpesa, phoneNumber: e.target.value })}
+            placeholder="Phone (e.g. 0712345678)"
+            value={mpesaForm.phoneNumber}
+            onChange={(e) => setMpesaForm({ ...mpesaForm, phoneNumber: e.target.value })}
             required
           />
           <input
             type="number"
             min="1"
-            value={mpesa.amount}
-            onChange={(e) => setMpesa({ ...mpesa, amount: Number(e.target.value) })}
+            placeholder="Amount (KES)"
+            value={mpesaForm.amount}
+            onChange={(e) => setMpesaForm({ ...mpesaForm, amount: e.target.value })}
             required
           />
           <button type="submit">Pay with M-Pesa</button>
         </form>
-        {mpesaStatus && <p>{mpesaStatus}</p>}
+        {mpesaStatus && <p style={{ marginTop: '0.5rem' }}>{mpesaStatus}</p>}
       </section>
     </div>
   );

@@ -5,12 +5,11 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    password: { type: String, required: true, minlength: 6, select: false },
+    password: { type: String, required: true, minlength: 6 },
     role: {
       type: String,
-      enum: ['job_seeker', 'employer', 'admin'],
-      default: 'job_seeker',
-      required: true,
+      enum: ['jobseeker', 'employer', 'admin'],
+      default: 'jobseeker',
     },
   },
   { timestamps: true }
@@ -23,7 +22,7 @@ userSchema.pre('save', async function (next) {
   next();
 });
 
-userSchema.methods.matchPassword = function (enteredPassword) {
+userSchema.methods.matchPassword = async function (enteredPassword) {
   return bcrypt.compare(enteredPassword, this.password);
 };
 

@@ -1,49 +1,47 @@
-import express from "express";
-import dotenv from "dotenv";
-import { connectDB } from "./config/config.js";
-import employerRoutes from "./routes/employer.routes.js";
-import authRoutes from "./routes/auth.routes.js";
-import jobSeekerRoutes from "./routes/jobseeker.routes.js";
-import adminRoutes from "./routes/admin.routes.js";
-import paymentRoutes from "./routes/paymemt.routes.js";
-import cors from "cors";
-import cookieParser from "cookie-parser";
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const connectDB = require('./config/db');
+const authRoutes = require('./routes/authRoutes');
+const portfolioRoutes = require('./routes/portfolioRoutes');
+const mpesaRoutes = require('./routes/mpesaRoutes');
+const { protect, authorizeRoles } = require('./middleware/auth');
+const User = require('./models/User');
 
-dotenv.config(); // allows us to process environment variables
-//create an instance of express
 const app = express();
-app.use(cookieParser());
 app.use(express.json());
 app.use(
   cors({
-    origin: ["http://localhost:5173", ""],
+    origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',') : '*',
     credentials: true,
-  }),
-); 
+  })
+);
 
-const MYPORT = process.env.PORT;
-
-//health check
-app.use("/api/v1/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Backend working just fine",
-  });
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', service: 'SkillBridge API' });
 });
 
-//paths
-app.use("/api/v1/employer", employerRoutes);
-app.use("/api/v1/auth", authRoutes);
-app.use("/api/v1/jobseeker", jobSeekerRoutes);
-app.use("/api/v1/admin", adminRoutes);
-app.use("/api/v1/mpesa", paymentRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/portfolio', portfolioRoutes);
+app.use('/api/mpesa', mpesaRoutes);
 
-const startServer = async () => {
-  connectDB();
+// Admin overview endpoint (strictly protected)
+app.get('/api/admin/overview', protect, authorizeRoles('admin'), async (req, res) => {
+  const users = await User.find().select('name email role createdAt').sort({ createdAt: -1 });
+  res.json({ totalUsers: users.length, users });
+});
 
-  app.listen(MYPORT, () => {
-    console.log(`Listening to request via PORT ${MYPORT}`);
+// Employer dashboard endpoint (strictly protected)
+app.get('/api/employer/overview', protect, authorizeRoles('employer'), async (req, res) => {
+  res.json({ message: `Welcome Employer ${req.user.name}` });
+});
+
+const PORT = process.env.PORT || 5000;
+connectDB()
+  .then(() => {
+    app.listen(PORT, () => console.log(`SkillBridge API running on port ${PORT}`));
+  })
+  .catch((err) => {
+    console.error('Database connection failed:', err.message);
+    process.exit(1);
   });
-};
-
-startServer();

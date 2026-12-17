@@ -1,24 +1,12 @@
-import { Navigate, Outlet } from "react-router-dom";
-import { useSelector } from "react-redux";
-import AuthLoader from "./AuthLoader";
-import { getDashboardPath } from "../utils/roles";
+import React from 'react';
+import { Navigate, Outlet } from 'react-router-dom';
+import { useAuth, getDashboardPath } from '../context/AuthContext';
 
-/**
- * Only for people who are NOT logged in (login, signup pages).
- * A logged-in user is sent straight to the dashboard that matches their role.
- */
-const GuestRoute = ({ children }) => {
-    const { isLoggedIn, user, isInitialized } = useSelector((state) => state.auth);
+export default function GuestRoute() {
+  const { user, loading } = useAuth();
 
-    if (!isInitialized) {
-        return <AuthLoader />;
-    }
+  if (loading) return <div style={{ padding: '2rem' }}>Loading...</div>;
+  if (user) return <Navigate to={getDashboardPath(user.role)} replace />;
 
-    if (isLoggedIn && user) {
-        return <Navigate to={getDashboardPath(user.role)} replace />;
-    }
-
-    return children ?? <Outlet />;
-};
-
-export default GuestRoute;
+  return <Outlet />;
+}

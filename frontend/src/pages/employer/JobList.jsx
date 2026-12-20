@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
 import toast from "react-hot-toast";
@@ -20,16 +20,20 @@ const JobList = () => {
 
     const [jobs, setJobs] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [phoneNumber, setPhoneNumber] = useState(userData?.phone || "");
-    const [processingJobId, setProcessingJobId] = useState(null);
-    const [checkingJobId, setCheckingJobId] = useState(null);
+
+    // M-Pesa payment state
+    const [fee, setFee] = useState(null);
+    const [payTarget, setPayTarget] = useState(null); // the job being paid for
+    const [phone, setPhone] = useState("");
+    const [payState, setPayState] = useState("idle"); // idle | sending | waiting
+    const pollTimer = useRef(null);
+
+    // Bumping this number re-loads the job list from the database.
+    const [reloadKey, setReloadKey] = useState(0);
+    const fetchJobs = useCallback(() => setReloadKey((key) => key + 1), []);
 
     useEffect(() => {
-        if (userData?.phone) setPhoneNumber(userData.phone);
-    }, [userData?.phone]);
-
-    useEffect(() => {
-        const fetchJobs = async () => {
+        const loadJobs = async () => {
             try {
                 const response = await axios.get(
                     `${backendLink}/api/v1/employer/fetch-jobs`,
@@ -48,68 +52,94 @@ const JobList = () => {
             }
         };
 
-        fetchJobs();
+        loadJobs();
+    }, [backendLink, reloadKey]);
+
+    // The posting fee is set on the server; we only display it.
+    useEffect(() => {
+        axios
+            .get(`${backendLink}/api/v1/mpesa/fee`, { withCredentials: true })
+            .then((response) => setFee(response.data.amount))
+            .catch(() => setFee(null));
     }, [backendLink]);
 
-    // Initiate the Daraja STK Push for an unpaid job.
-    const payJob = async (jobId) => {
-        if (!phoneNumber.trim()) {
-            toast.error("Enter the M-Pesa phone number to receive the payment prompt.");
+    // Stop polling if the employer leaves the page.
+    useEffect(() => () => clearTimeout(pollTimer.current), []);
+
+    const closePayModal = () => {
+        clearTimeout(pollTimer.current);
+        setPayTarget(null);
+        setPayState("idle");
+    };
+
+    // Open the "enter your M-Pesa number" dialog.
+    const payJob = (job) => {
+        setPayTarget(job);
+        setPhone(userData?.phone || "");
+        setPayState("idle");
+    };
+
+    // Ask our backend how the payment is going (it checks Safaricom when needed).
+    const pollPayment = (paymentId, attempt = 0) => {
+        pollTimer.current = setTimeout(async () => {
+            try {
+                const response = await axios.get(
+                    `${backendLink}/api/v1/mpesa/status/${paymentId}`,
+                    { withCredentials: true }
+                );
+                const { payment } = response.data;
+
+                if (payment.status === "success") {
+                    toast.success(`Payment received${payment.receipt ? ` (${payment.receipt})` : ""}. Your job is now live!`);
+                    closePayModal();
+                    fetchJobs();
+                    return;
+                }
+
+                if (payment.status === "failed") {
+                    toast.error(payment.message || "The payment was not completed");
+                    closePayModal();
+                    fetchJobs();
+                    return;
+                }
+            } catch {
+                // network blip: keep trying until the time runs out
+            }
+
+            if (attempt >= 30) {
+                toast("We have not received a confirmation yet. Refresh this page in a moment to see the result.", { icon: "⏳" });
+                closePayModal();
+                fetchJobs();
+                return;
+            }
+
+            pollPayment(paymentId, attempt + 1);
+        }, attempt === 0 ? 5000 : 4000);
+    };
+
+    const submitPayment = async (e) => {
+        e.preventDefault();
+
+        if (!phone.trim()) {
+            toast.error("Enter the M-Pesa phone number to pay with");
             return;
         }
 
+        setPayState("sending");
         try {
-            setProcessingJobId(jobId);
             const response = await axios.post(
                 `${backendLink}/api/v1/mpesa/stk-push`,
-                { phoneNumber, jobId },
+                { phoneNumber: phone, jobId: payTarget._id },
                 { withCredentials: true }
             );
 
-            toast.success(response.data.message || "M-Pesa prompt sent.");
-            await refreshJobs();
+            toast.success("Check your phone and enter your M-Pesa PIN");
+            setPayState("waiting");
+            fetchJobs();
+            pollPayment(response.data.paymentId);
         } catch (error) {
-            toast.error(error.response?.data?.message || "Could not initiate M-Pesa payment.");
-            await refreshJobs();
-        } finally {
-            setProcessingJobId(null);
-        }
-    };
-
-    const refreshJobs = async () => {
-        try {
-            const response = await axios.get(
-                `${backendLink}/api/v1/employer/fetch-jobs`,
-                { withCredentials: true }
-            );
-            setJobs(response.data.jobs);
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Could not refresh your jobs.");
-        }
-    };
-
-    const checkPayment = async (jobId) => {
-        try {
-            setCheckingJobId(jobId);
-            const response = await axios.get(
-                `${backendLink}/api/v1/mpesa/status/${jobId}`,
-                { withCredentials: true }
-            );
-
-            const payment = response.data.payment;
-            if (response.data.jobPaymentStatus === "paid") {
-                toast.success(`Payment confirmed${payment?.mpesaReceiptNumber ? `: ${payment.mpesaReceiptNumber}` : ""}. Your job is published.`);
-            } else if (payment?.status === "failed") {
-                toast.error(payment.resultDescription || "Payment was not completed. You can try again.");
-            } else {
-                toast("Payment is still pending. Complete the prompt on your phone.");
-            }
-
-            await refreshJobs();
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Could not check payment status.");
-        } finally {
-            setCheckingJobId(null);
+            toast.error(error.response?.data?.message || "Something went wrong");
+            setPayState("idle");
         }
     };
 
@@ -118,7 +148,7 @@ const JobList = () => {
     ).length || 0;
 
     const unpaidJobs = jobs?.filter(
-        (job) => job.paymentStatus === "unpaid" || job.paymentStatus === "pending"
+        (job) => job.paymentStatus !== "paid"
     ).length || 0;
 
     return (
@@ -204,27 +234,6 @@ const JobList = () => {
 
             </div>
 
-            {/* M-Pesa number used for STK Push */}
-            <div className="card border-0 shadow-sm rounded-3 mb-4">
-                <div className="card-body">
-                    <label htmlFor="mpesaPhone" className="form-label fw-semibold">
-                        M-Pesa phone number
-                    </label>
-                    <input
-                        id="mpesaPhone"
-                        type="tel"
-                        className="form-control"
-                        placeholder="0712345678 or 254712345678"
-                        value={phoneNumber}
-                        onChange={(event) => setPhoneNumber(event.target.value)}
-                        autoComplete="tel"
-                    />
-                    <small className="text-muted">
-                        The STK Push prompt will be sent to this number. You can use your registered number or another Kenyan M-Pesa number.
-                    </small>
-                </div>
-            </div>
-
             {/* Job Listings */}
             <div className="d-flex justify-content-between align-items-center mb-3">
                 <h5 className="fw-bold mb-0">Your Postings</h5>
@@ -282,11 +291,11 @@ const JobList = () => {
                                                     </span>
                                                 ) : job.paymentStatus === "pending" ? (
                                                     <span className="badge bg-info bg-opacity-10 text-info px-3 py-2">
-                                                        M-Pesa Payment Pending
+                                                        Awaiting M-Pesa confirmation
                                                     </span>
                                                 ) : (
                                                     <span className="badge bg-warning bg-opacity-10 text-warning px-3 py-2">
-                                                        Awaiting Payment
+                                                        Pending Payment
                                                     </span>
                                                 )}
 
@@ -330,41 +339,30 @@ const JobList = () => {
 
                                             <div className="d-flex flex-column align-items-lg-end gap-2">
 
-                                                {job.paymentStatus === "unpaid" ? (
+                                                {job.paymentStatus !== "paid" ? (
+
                                                     <>
                                                         <button
-                                                            type="button"
                                                             className="btn btn-primary px-4 py-2 fw-semibold"
-                                                            onClick={() => payJob(job._id)}
-                                                            disabled={processingJobId === job._id}
+                                                            onClick={() => payJob(job)}
                                                         >
                                                             <FaMoneyBillWave className="me-2" />
-                                                            {processingJobId === job._id ? "Sending prompt..." : "Pay & Publish"}
+                                                            {job.paymentStatus === "pending" ? "Retry Payment" : "Pay & Publish"}
                                                             <FaArrowRight className="ms-2" />
                                                         </button>
+
                                                         <small className="text-muted">
-                                                            Complete the M-Pesa payment to publish this job.
+                                                            {fee ? `Pay KES ${fee} with M-Pesa to publish this job` : "Complete payment to publish this job"}
                                                         </small>
                                                     </>
-                                                ) : job.paymentStatus === "pending" ? (
-                                                    <>
-                                                        <button
-                                                            type="button"
-                                                            className="btn btn-outline-primary px-4 py-2 fw-semibold"
-                                                            onClick={() => checkPayment(job._id)}
-                                                            disabled={checkingJobId === job._id}
-                                                        >
-                                                            {checkingJobId === job._id ? "Checking..." : "Check Payment"}
-                                                        </button>
-                                                        <small className="text-muted">
-                                                            Complete the STK prompt, then check the payment status.
-                                                        </small>
-                                                    </>
+
                                                 ) : (
+
                                                     <span className="text-success fw-semibold">
                                                         <FaCheckCircle className="me-2" />
                                                         Successfully Published
                                                     </span>
+
                                                 )}
 
                                             </div>
@@ -383,6 +381,88 @@ const JobList = () => {
 
                 </div>
 
+            )}
+
+            {/* M-Pesa payment dialog */}
+            {payTarget && (
+                <div
+                    className="modal d-block"
+                    tabIndex="-1"
+                    role="dialog"
+                    aria-modal="true"
+                    style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+                >
+                    <div className="modal-dialog modal-dialog-centered">
+                        <form className="modal-content" onSubmit={submitPayment}>
+
+                            <div className="modal-header">
+                                <h5 className="modal-title">Pay & Publish</h5>
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    aria-label="Close"
+                                    onClick={closePayModal}
+                                ></button>
+                            </div>
+
+                            <div className="modal-body">
+                                <p className="mb-1 fw-semibold">{payTarget.jobTitle}</p>
+                                <p className="text-muted small">
+                                    {fee ? `A posting fee of KES ${fee} is paid with M-Pesa.` : "A posting fee is paid with M-Pesa."}
+                                </p>
+
+                                {payState === "waiting" ? (
+                                    <div className="text-center py-3">
+                                        <div className="spinner-border text-success mb-3"></div>
+                                        <p className="mb-1 fw-semibold">Waiting for your payment...</p>
+                                        <p className="text-muted small mb-0">
+                                            Enter your M-Pesa PIN on the prompt sent to {phone}.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <>
+                                        <label htmlFor="mpesa-phone" className="form-label">
+                                            M-Pesa phone number
+                                        </label>
+                                        <input
+                                            id="mpesa-phone"
+                                            type="tel"
+                                            className="form-control"
+                                            placeholder="e.g. 0712345678"
+                                            value={phone}
+                                            onChange={(e) => setPhone(e.target.value)}
+                                            disabled={payState === "sending"}
+                                            autoFocus
+                                        />
+                                        <div className="form-text">
+                                            You will receive an M-Pesa prompt on this number.
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+
+                            {payState !== "waiting" && (
+                                <div className="modal-footer">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-secondary"
+                                        onClick={closePayModal}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="btn btn-success"
+                                        disabled={payState === "sending"}
+                                    >
+                                        {payState === "sending" ? "Sending prompt..." : "Send M-Pesa prompt"}
+                                    </button>
+                                </div>
+                            )}
+
+                        </form>
+                    </div>
+                </div>
             )}
 
         </div>

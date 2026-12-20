@@ -1,2 +1,3 @@
-// Backwards-compatible entry point. The canonical server configuration lives in server.js.
+// Kept so that `node index.js` (an older start command) still works.
+// The real application lives in server.js.
 import "./server.js";

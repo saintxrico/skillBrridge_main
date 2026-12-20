@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { useSelector } from "react-redux";
@@ -10,7 +10,6 @@ const JobDetails = () => {
 
     const { id } = useParams();
     //console.log(id);
-    const [loading, setLoading] = useState(false);
     const [job, setJob] = useState(null);
     const backendLink = useSelector((state) => state.prod.link);
     const status = useSelector((state) => state.auth.isLoggedIn);
@@ -30,7 +29,7 @@ const JobDetails = () => {
             }
         }
         fetchJobDetails();
-    }, [backendLink])
+    }, [backendLink, id])
 
 
     return (

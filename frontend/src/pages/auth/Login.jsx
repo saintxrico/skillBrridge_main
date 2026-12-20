@@ -3,6 +3,7 @@ import axios from "axios";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
+import { getDashboardPath } from "../../utils/roles";
 import { useDispatch, useSelector } from "react-redux";
 import { authActions } from "../../../store/auth";
 
@@ -10,38 +11,32 @@ const Login = () => {
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [submitting, setSubmitting] = useState(false);
     const redirect = useNavigate();
     const backendLink = useSelector((state) => state.prod.link);
     const dispatch = useDispatch();
 
     const userLogin = async (e) => {
         e.preventDefault();
+        if (submitting) return;
+        setSubmitting(true);
         try {
             const userData = { email, password };
             const response = await axios.post(`${backendLink}/api/v1/auth/login`, userData, {
                 withCredentials: true
             });
 
-            dispatch(authActions.login());
-            //redirect to specific dashbaord
-            switch (response.data.user) {
-                case "admin":
-                    redirect("/admin");
-                    break;
-                case "employer":
-                    redirect("/employer");
-                    break;
-                case "jobseeker":
-                    redirect("/job-seeker");
-                    break;
-                default:
-                    redirect("/login");
-                    break;
-            }
+            // Store the real user (id, name, role...) so the route guards know who is logged in.
+            dispatch(authActions.login(response.data.userData));
+
+            //redirect to the dashboard that matches the role
+            redirect(getDashboardPath(response.data.user), { replace: true });
             //console.log(response.data.user);
             toast.success(response.data.message);
         } catch (error) {
-            toast.error(error.response.data.message);
+            toast.error(error.response?.data?.message || "Cannot reach the server. Please try again");
+        } finally {
+            setSubmitting(false);
         }
     }
 
@@ -120,8 +115,9 @@ const Login = () => {
                                     <button
                                         type="submit"
                                         className="btn btn-primary w-100"
+                                        disabled={submitting}
                                     >
-                                        Login
+                                        {submitting ? "Logging in..." : "Login"}
                                     </button>
 
                                     <div className="text-center mt-4">

@@ -35,7 +35,7 @@ const EmployerSignup = () => {
 
         }
         catch (error) {
-            toast.error(error.response.data.message);
+            toast.error(error.response?.data?.message || "Cannot reach the server. Please try again");
         }
     }
 

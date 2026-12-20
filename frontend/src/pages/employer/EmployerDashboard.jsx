@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 import axios from "axios";
+import toast from "react-hot-toast";
 
 
 const EmployerDashboard = () => {
@@ -18,11 +19,11 @@ const EmployerDashboard = () => {
                 setAllData(response.data.allJobs.jobData);
             }
             catch (error) {
-                toast.error(error.response.data.message);
+                toast.error(error.response?.data?.message || "Cannot fetch dashboard data");
             }
         }
         fetchData();
-    }, []);
+    }, [backendLink]);
 
     return (
         <div className="p-3">

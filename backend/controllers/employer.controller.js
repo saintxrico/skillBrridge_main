@@ -1,10 +1,15 @@
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import Job from "../models/job.model.js";
+import { cleanString, isValidId } from "../utils/validate.js";
 
 export const createUser = async (req, res) => {
   try {
-    const { fullname, email, phone, location, password } = req.body;
+    const fullname = cleanString(req.body?.fullname);
+    const email = cleanString(req.body?.email);
+    const phone = cleanString(req.body?.phone);
+    const location = cleanString(req.body?.location);
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
     //validation
     if (!fullname || !email || !phone || !location || !password) {
       return res.status(400).json({
@@ -71,15 +76,25 @@ export const createJob = async (req, res) => {
 
   try {
 
-    const {
-      jobTitle, location, employmentType, jobDescription, jobRequirements,
-      experience, deadline
-    } = req.body;
+    const jobTitle = cleanString(req.body?.jobTitle);
+    const location = cleanString(req.body?.location);
+    const employmentType = cleanString(req.body?.employmentType);
+    const jobDescription = cleanString(req.body?.jobDescription);
+    const jobRequirements = cleanString(req.body?.jobRequirements);
+    const experience = cleanString(req.body?.experience);
+    const deadline = cleanString(req.body?.deadline);
 
     if (!jobTitle || !location || !employmentType || !jobDescription || !jobRequirements || !experience || !deadline) {
       return res.status(400).json({
         success: false,
         message: "All Job details needed"
+      });
+    }
+
+    if (Number.isNaN(new Date(deadline).getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid application deadline"
       });
     }
 
@@ -149,7 +164,6 @@ export const dashboardData = async (req, res) => {
     });
   }
   catch (error) {
-    //console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
@@ -164,14 +178,17 @@ export const updateJob = async (req, res) => {
     //receive the id of the job
     const jobId = req.params.id;
 
-    const { jobTitle, location, jobDescription, jobRequirements } = req.body;
-
-    if (!jobId) {
+    if (!isValidId(jobId)) {
       return res.status(404).json({
         success: false,
         message: "No such job exists"
       });
     }
+
+    const jobTitle = cleanString(req.body?.jobTitle);
+    const location = cleanString(req.body?.location);
+    const jobDescription = cleanString(req.body?.jobDescription);
+    const jobRequirements = cleanString(req.body?.jobRequirements);
 
     if (!jobTitle || !location || !jobDescription || !jobRequirements) {
       return res.status(400).json({
@@ -180,8 +197,9 @@ export const updateJob = async (req, res) => {
       });
     }
 
-    const updatedJob = await Job.findByIdAndUpdate(
-      jobId,
+    // Only the employer who owns the job may edit it.
+    const updatedJob = await Job.findOneAndUpdate(
+      { _id: jobId, employer: req.user._id },
       {
         $set: {
           jobTitle,
@@ -191,7 +209,7 @@ export const updateJob = async (req, res) => {
         },
       },
       {
-        returnDocument: true,          // Return the modified document rather than the original
+        returnDocument: "after", // Return the modified document rather than the original
         runValidators: true // Enforce schema validation rules on update
       }
     );
@@ -199,7 +217,7 @@ export const updateJob = async (req, res) => {
     if (!updatedJob) {
       return res.status(404).json({
         success: false,
-        message: "No job updated"
+        message: "Job not found or you are not authorized to edit it"
       })
     }
 
@@ -210,7 +228,6 @@ export const updateJob = async (req, res) => {
 
   }
   catch (error) {
-    //console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
@@ -224,7 +241,7 @@ export const deleteJob = async (req, res) => {
     const { user } = req;
     const jobId = req.params.id;
 
-    if (!jobId) {
+    if (!isValidId(jobId)) {
       return res.status(404).json({
         success: false,
         message: "No job found"
@@ -251,7 +268,6 @@ export const deleteJob = async (req, res) => {
 
   }
   catch (error) {
-    //console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"

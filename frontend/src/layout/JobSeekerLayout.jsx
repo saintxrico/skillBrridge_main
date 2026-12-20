@@ -5,7 +5,7 @@ import { MdDashboardCustomize } from "react-icons/md";
 import { BsJournalPlus } from "react-icons/bs";
 import { SiHyperskill } from "react-icons/si";
 import { GiCog } from "react-icons/gi";
-import { FaHandsHelping, FaRobot } from "react-icons/fa";
+import { FaHandsHelping } from "react-icons/fa";
 
 
 
@@ -26,7 +26,7 @@ const JobSeekerlayout = () => {
             icon: <BsJournalPlus />
         },
         {
-            name: "Skills Page",
+            name: "Skills & Projects",
             path: "/job-seeker/skills",
             icon: <SiHyperskill />
         },
@@ -34,11 +34,6 @@ const JobSeekerlayout = () => {
             name: "Settings",
             path: "/job-seeker/settings",
             icon: <GiCog />
-        },
-        {
-            name: "Career Assistant",
-            path: "/career-assistant",
-            icon: <FaRobot />
         },
         {
             name: "Help",

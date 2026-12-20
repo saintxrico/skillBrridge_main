@@ -1,14 +1,12 @@
 import { useState } from "react";
 import JobCards from "../components/JobCards";
-import useFetch from "../hook/useFetch";
+import usePublicJobs from "../hook/usePublicJobs";
 import { MdCancel } from "react-icons/md";
 
 
 const AllJobs = () => {
 
-    const { allData: jobs, loading, error } = useFetch(
-        "http://localhost:4000/jobs"
-    );
+    const { allData: jobs, loading, error } = usePublicJobs();
 
     const [search, setSearch] = useState("");
     const [location, setLocation] = useState("");
@@ -32,8 +30,6 @@ const AllJobs = () => {
     // Calculate indexes for pagination
     const indexOfLastJob = currentPage * jobsPerPage;
     const indexOfFirstJob = indexOfLastJob - jobsPerPage;
-    console.log(indexOfFirstJob)
-    console.log(indexOfLastJob)
 
     // Get only the jobs for the current page
     const currentJobs = filteredJobs.slice(

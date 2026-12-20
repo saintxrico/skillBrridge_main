@@ -1,9 +1,9 @@
 import JobCards from "../../../components/JobCards";
-import useFetch from "../../../hook/useFetch";
+import usePublicJobs from "../../../hook/usePublicJobs";
 
 const JobSection = () => {
 
-    const { loading, error, allData: jobs } = useFetch("http://localhost:4000/jobs");
+    const { loading, error, allData: jobs } = usePublicJobs();
 
     return (
         <div>
@@ -23,7 +23,12 @@ const JobSection = () => {
                         <span>Loading Jobs, Please wait...</span>
                     </div>
                 )}
-                {jobs && <JobCards allJobs={jobs.filter(job => job.discretion === "contract")} />}
+                {!loading && !error && jobs.length === 0 && (
+                    <p className="text-center text-muted my-4">
+                        No vacancies are open right now. Please check back soon.
+                    </p>
+                )}
+                {jobs && <JobCards allJobs={jobs.slice(0, 6)} />}
             </div>
         </div>
     );

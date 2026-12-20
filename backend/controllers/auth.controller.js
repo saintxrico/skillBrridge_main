@@ -2,10 +2,24 @@ import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Job from "../models/job.model.js";
+import { AUTH_COOKIE, authCookieMaxAge, cookieOptions } from "../utils/cookie.js";
+import { cleanString, isValidId } from "../utils/validate.js";
+
+// The user fields the frontend is allowed to see (never the password hash).
+const publicUser = (user) => ({
+  _id: user._id,
+  fullname: user.fullname,
+  email: user.email,
+  phone: user.phone,
+  location: user.location,
+  avatar: user.avatar,
+  role: user.role,
+});
 
 export const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = cleanString(req.body?.email);
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     //form validation
     if (!email || !password) {
@@ -15,7 +29,7 @@ export const loginUser = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = email.toLowerCase();
 
     //check if user exists
     const user = await User.findOne({ email: normalizedEmail }).select(
@@ -52,22 +66,19 @@ export const loginUser = async (req, res) => {
     );
 
     //create a cookie
-    const isProduction = process.env.NODE_ENV === "production";
-    res.cookie("sBridge", token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      path: "/",
-      maxAge: 2 * 24 * 60 * 60 * 1000,
+    res.cookie(AUTH_COOKIE, token, {
+      ...cookieOptions(),
+      maxAge: authCookieMaxAge,
     });
 
     return res.status(200).json({
       success: true,
       message: `Welcome back ${user.fullname}`,
-      user: user.role,
+      user: user.role, // kept for backwards compatibility with the existing frontend
+      userData: publicUser(user),
     });
   } catch (error) {
-    console.log(error);
+    console.error("Login error:", error.message);
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
@@ -77,20 +88,12 @@ export const loginUser = async (req, res) => {
 
 export const checkCookie = async (req, res) => {
   try {
-    const cookie = req.cookies.sBridge;
-    if (cookie) {
-      return res.status(200).json({
-        message: true
-      });
-    }
-    else {
-      return res.status(200).json({
-        message: false
-      })
-    }
+    const cookie = req.cookies?.[AUTH_COOKIE];
+    return res.status(200).json({
+      message: Boolean(cookie)
+    });
   }
   catch (error) {
-    console.log(error);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
@@ -101,10 +104,9 @@ export const checkCookie = async (req, res) => {
 export const getUserData = async (req, res) => {
   try {
     const { user } = req;
-    //console.log(user);
     return res.status(200).json({
       success: true,
-      user
+      user: publicUser(user)
     });
   }
   catch (error) {
@@ -117,13 +119,7 @@ export const getUserData = async (req, res) => {
 
 export const logoutUser = async (req, res) => {
   try {
-    const isProduction = process.env.NODE_ENV === "production";
-    res.clearCookie("sBridge", {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? "none" : "lax",
-      path: "/",
-    });
+    res.clearCookie(AUTH_COOKIE, cookieOptions());
     return res.status(200).json({
       success: true,
       message: "You have been Logged Out! "
@@ -163,84 +159,51 @@ export const changeAvatar = async (req, res) => {
   }
 };
 
-export const changePassword = async(req, res)=>{
-  try {
-    const { password, confirmPassword, newPassword } = req.body;
-
-    if(!password || !confirmPassword || !newPassword){
-      return res.status(400).json({
-        success: false,
-        message: "All fields required"
-      });
-    }
-
-    //checj passwors
-    const isMatch = await User.findOne({password});
-    
-
-  } catch (error) {
-    //console.log(error);
-    return res.status(500).json({
-      success: false,
-      message: "Something wemt wrong"
-    });
-  }
-};
-
 //fetch job details
-export const jobDetails = async(req, res)=>{
-  try{
-   const jobDetails = await Job.findById(req.params.id);
-    //console.log(jobDetails);
-
-    if(!jobDetails){
+// Published jobs are public. An unpublished job (unpaid draft) can only be
+// opened by the employer who owns it, or by an admin.
+export const jobDetails = async (req, res) => {
+  try {
+    if (!isValidId(req.params.id)) {
       return res.status(404).json({
         success: false,
         message: "Job does not exist"
       });
     }
 
+    const job = await Job.findById(req.params.id);
+
+    if (!job) {
+      return res.status(404).json({
+        success: false,
+        message: "Job does not exist"
+      });
+    }
+
+    if (!job.isPublished) {
+      const viewer = req.user;
+      const canView =
+        viewer &&
+        (viewer.role === "admin" || String(job.employer) === String(viewer._id));
+
+      if (!canView) {
+        return res.status(404).json({
+          success: false,
+          message: "Job does not exist"
+        });
+      }
+    }
+
     return res.status(200).json({
       success: true,
-      jobDetails
+      jobDetails: job
     });
   }
-  catch(error){
-    console.log(error);
+  catch (error) {
+    console.error("Job details error:", error.message);
     return res.status(500).json({
       success: false,
       message: "Something went wrong"
     });
   }
 };
-
-//published jobs
-export const fetchPublishedJobs = async (req, res) => {
-    try {
-
-        const jobs = await Job.find({
-            paymentStatus: "paid",
-            isPublished: true,
-            deadline: { $gt: new Date() }
-        })
-        .select(
-            "jobTitle companyName location employmentType jobDescription jobRequirements experience deadline"
-        )
-        .sort({ createdAt: -1 });
-
-        return res.status(200).json({
-            success: true,
-            count: jobs.length,
-            jobs
-        });
-
-    } catch (error) {
-
-        return res.status(500).json({
-            success: false,
-            message: error.message
-        });
-
-    }
-};
-

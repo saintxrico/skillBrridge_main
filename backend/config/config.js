@@ -1,10 +1,21 @@
+//Make connection to the database.
 import mongoose from "mongoose";
 
-export const connectDB = async () => {
-  if (!process.env.MONGO_URL) {
-    throw new Error("MONGO_URL is missing from the backend environment");
-  }
+export const connectDB = async()=>{
+    try
+    {
+        const connection = await mongoose.connect(process.env.MONGO_URL);
 
-  await mongoose.connect(process.env.MONGO_URL);
-  console.log("Connected to MongoDB successfully");
-};
+        if(connection)
+        {
+            console.log("Connected successfully");
+        }
+    }
+    catch(error)
+    {
+        console.log("Failed to connect");
+        console.log(error);
+        process.exit(1);
+    }
+}
+

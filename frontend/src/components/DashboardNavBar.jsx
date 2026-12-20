@@ -39,8 +39,8 @@ const DashboardNavBar = () => {
                 withCredentials: true
             });
             toast.success(response?.data?.message);
+            redirect("/", { replace: true });
             dispatch(authActions.logout());
-            redirect("/");
         }
         catch(error){
             toast.error(error.response?.data?.message);

@@ -5,7 +5,7 @@ import "./App.css";
 import { useEffect, useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import axios from "axios";
-import toast, { Toaster } from "react-hot-toast";
+import { Toaster } from "react-hot-toast";
 
 import { useDispatch, useSelector } from "react-redux";
 import { authActions } from "../store/auth.js";
@@ -23,7 +23,6 @@ import AllJobs from "./pages/AllJobs";
 import About from "./pages/AboutUs";
 import Contact from "./pages/ContactUs";
 import JobDetails from "./pages/JobDetails";
-import CareerAssistant from "./pages/CareerAssistant.jsx";
 
 // Authentication Pages
 import Login from "./pages/auth/Login";
@@ -53,6 +52,13 @@ import SeekerSettings from "./pages/jobseeker/Settings.jsx";
 import Skills from "./pages/jobseeker/Skills.jsx";
 import JobDetailsEditPage from "./pages/employer/JobDetails.jsx";
 
+// Route guards
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import GuestRoute from "./components/GuestRoute.jsx";
+import Unauthorized from "./pages/Unauthorized.jsx";
+import NotFound from "./pages/NotFound.jsx";
+import AdminPayments from "./pages/admin/AdminPayments.jsx";
+
 
 function App() {
 
@@ -79,7 +85,7 @@ function App() {
           dispatch(authActions.logout());
         }
 
-      } catch (error) {
+      } catch {
 
         dispatch(authActions.logout());
 
@@ -115,45 +121,56 @@ function App() {
 
       <Routes>
 
-        {/* Public Routes */}
+        {/* Public Routes (anyone) */}
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/all-jobs" element={<AllJobs />} />
           <Route path="/about-us" element={<About />} />
           <Route path="/contact-us" element={<Contact />} />
-          <Route path="/career-assistant" element={<CareerAssistant />} />
           <Route path="/job-details/:id" element={<JobDetails />} />
+          <Route path="/unauthorized" element={<Unauthorized />} />
 
-          {/* Authentication Routes */}
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/job-seekers" element={<JobSeeker />} />
-          <Route path="/employers" element={<EmployerSignup />} />
+          {/* Guest-only routes: a logged-in user is sent to their own dashboard */}
+          <Route element={<GuestRoute />}>
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/job-seekers" element={<JobSeeker />} />
+            <Route path="/employers" element={<EmployerSignup />} />
+          </Route>
+
+          {/* Anything else */}
+          <Route path="*" element={<NotFound />} />
         </Route>
 
 
-        {/* Admin Routes */}
+        {/* Admin Routes (administrators only) */}
+        <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboard />} />
             <Route path="job-seekers" element={<AdminJobSeeker />} />
             <Route path="employers" element={<AdminEmployer />} />
-            <Route path="settings" element={<AdminSettings />} />
             <Route path="jobs" element={<Jobs />} />
+            <Route path="payments" element={<AdminPayments />} />
+            <Route path="settings" element={<AdminSettings />} />
           </Route>
+        </Route>
 
 
-        {/* Employer Routes */}
+        {/* Employer Routes (employers only) */}
+        <Route element={<ProtectedRoute allowedRoles={["employer"]} />}>
           <Route path="/employer" element={<EmployerLayout />}>
             <Route index element={<EmployerDashboard />} />
             <Route path="jobs" element={<JobList />} />
             <Route path="applicants" element={<Applicants />} />
             <Route path="post-job" element={<JobPost />} />
             <Route path="settings" element={<EmployerSettings />} />
-            <Route path="edit-job/:id" element={ <JobDetailsEditPage /> } />
+            <Route path="edit-job/:id" element={<JobDetailsEditPage />} />
           </Route>
+        </Route>
 
 
-        {/* Job Seeker Routes */}
+        {/* Job Seeker Routes (job seekers only) */}
+        <Route element={<ProtectedRoute allowedRoles={["jobseeker"]} />}>
           <Route path="/job-seeker" element={<JobSeekerlayout />}>
             <Route index element={<JobSeekerdashboard />} />
             <Route path="applications" element={<JobSeekerApplication />} />
@@ -161,6 +178,7 @@ function App() {
             <Route path="settings" element={<SeekerSettings />} />
             <Route path="help" element={<SeekerHelp />} />
           </Route>
+        </Route>
 
       </Routes>
     </div>

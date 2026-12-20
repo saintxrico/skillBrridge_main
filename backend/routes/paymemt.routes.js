@@ -1,28 +1,22 @@
 import express from "express";
-import {
-  getPaymentStatus,
-  initiatePayment
-} from "../controllers/payment.controller.js";
-import { handlePaymentCallback } from "../controllers/callback.controller.js";
+import { getFee, getPaymentStatus, initiatePayment } from "../controllers/payment.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
+import { handlePaymentCallback } from "../controllers/callback.controller.js";
 
 const router = express.Router();
 
-router.post(
-  "/stk-push",
-  authMiddleware.verifyToken,
-  authMiddleware.authorizeRole("employer"),
-  initiatePayment
-);
+const employerOnly = [
+    authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer")
+];
 
-// Daraja calls this public HTTPS endpoint after the customer accepts or cancels the STK prompt.
+router.get("/fee", ...employerOnly, getFee);
+
+router.post("/stk-push", ...employerOnly, initiatePayment);
+
+router.get("/status/:id", ...employerOnly, getPaymentStatus);
+
+//callback (called by Safaricom, protected by the secret token in its URL)
 router.post("/callback", handlePaymentCallback);
-
-router.get(
-  "/status/:jobId",
-  authMiddleware.verifyToken,
-  authMiddleware.authorizeRole("employer"),
-  getPaymentStatus
-);
 
 export default router;

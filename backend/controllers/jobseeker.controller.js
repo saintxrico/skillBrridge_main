@@ -1,10 +1,13 @@
-import Job from "../models/job.model.js";
 import User from "../models/user.model.js";
 import bcrypt from "bcryptjs";
+import { cleanString } from "../utils/validate.js";
 
 export const createJobSeeker = async (req, res) => {
   try {
-    const { fullname, email, phone, password } = req.body;
+    const fullname = cleanString(req.body?.fullname);
+    const email = cleanString(req.body?.email);
+    const phone = cleanString(req.body?.phone);
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
     //validation
     if (!fullname || !email || !phone || !password) {
       return res.status(400).json({
@@ -57,34 +60,10 @@ export const createJobSeeker = async (req, res) => {
     });
   } catch (error) {
     //console.log(error);
+    console.error("Job seeker registration error:", error.message);
     return res.status(500).json({
       success: false,
       message: "Something went wrong again",
     });
   }
 };
-
-//all jobs
-export const fetchAllJobs = async (req, res) => {
-  try {
-    const jobs = await Job.find();
-
-    if (!jobs) {
-      return res.status(404).json({
-        success: false,
-        message: "No jobs found"
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      jobs
-    });
-  } catch (error) {
-    //console.log(error);
-    return res.status(500).json({
-      success: false,
-      message: "Something went wrong"
-    });
-  }
-}

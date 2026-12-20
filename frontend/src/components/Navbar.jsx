@@ -48,12 +48,6 @@ const Navbar = () => {
                         </li>
 
                         <li className="nav-item">
-                            <Link className="nav-link" to="/career-assistant">
-                                Career Assistant
-                            </Link>
-                        </li>
-
-                        <li className="nav-item">
                             <Link className="nav-link" to="/contact-us">
                                 Contact
                             </Link>

@@ -8,12 +8,13 @@ import {
     logoutUser
 } from "../controllers/auth.controller.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
+import { loginLimiter } from "../middleware/rateLimit.middleware.js";
 import upload from "../middleware/image.middleware.js";
 
 const router = express.Router();
 
 //login
-router.post("/login", loginUser);
+router.post("/login", loginLimiter, loginUser);
 //check cookie
 router.get("/check-cookie", checkCookie);
 
@@ -28,6 +29,6 @@ router.patch("/change-avatar",
     changeAvatar);
 
 //fetch job details
-router.get("/job-details/:id", jobDetails);
+router.get("/job-details/:id", authMiddleware.optionalAuth, jobDetails);
 
 export default router;

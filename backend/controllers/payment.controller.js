@@ -1,13 +1,39 @@
-import { initiateStkPush } from "../services/daraja.service.js";
+// Employer pays the job posting fee with M-Pesa (Daraja STK Push).
+//
+//  POST /api/v1/mpesa/stk-push        start a payment
+//  GET  /api/v1/mpesa/status/:id      check a payment (the frontend polls this)
+//  GET  /api/v1/mpesa/fee             how much the posting fee is
+import {
+  getJobPostingFee,
+  initiateStkPush,
+  normalizeMsisdn,
+  queryStkStatus
+} from "../services/daraja.service.js";
+import { settlePayment } from "../services/payment.service.js";
 import Job from "../models/job.model.js";
 import Payment from "../models/payment.model.js";
+import { cleanString, isValidId } from "../utils/validate.js";
+
+// If the callback has not arrived after this long, ask Safaricom directly.
+const QUERY_AFTER_MS = 20 * 1000;
+// A prompt stays valid on the phone for roughly a minute and a half.
+const PROMPT_ACTIVE_MS = 90 * 1000;
+
+export const getFee = (req, res) => {
+  try {
+    return res.status(200).json({ success: true, amount: getJobPostingFee(), currency: "KES" });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Posting fee is not configured" });
+  }
+};
 
 export const initiatePayment = async (req, res) => {
   let payment;
 
   try {
     const { user } = req;
-    const { phoneNumber, jobId } = req.body || {};
+    const phoneNumber = cleanString(req.body?.phoneNumber);
+    const jobId = cleanString(req.body?.jobId);
 
     if (!phoneNumber || !jobId) {
       return res.status(400).json({
@@ -16,19 +42,29 @@ export const initiatePayment = async (req, res) => {
       });
     }
 
-    if (!user) {
-      return res.status(401).json({
+    // Validate the phone number BEFORE creating anything in the database.
+    const phone = normalizeMsisdn(phoneNumber);
+    if (!phone) {
+      return res.status(400).json({
         success: false,
-        message: "Please log in before making a payment"
+        message: "Enter a valid Safaricom M-Pesa number, e.g. 0712345678"
       });
+    }
+
+    if (!isValidId(jobId)) {
+      return res.status(404).json({ success: false, message: "Job not found" });
     }
 
     const job = await Job.findById(jobId);
 
     if (!job) {
-      return res.status(404).json({ success: false, message: "Job not found" });
+      return res.status(404).json({
+        success: false,
+        message: "Job not found"
+      });
     }
 
+    // The authenticated employer must own the job being paid for.
     if (String(job.employer) !== String(user._id)) {
       return res.status(403).json({
         success: false,
@@ -39,31 +75,31 @@ export const initiatePayment = async (req, res) => {
     if (job.paymentStatus === "paid" || job.isPublished) {
       return res.status(409).json({
         success: false,
-        message: "This job has already been paid for and published"
+        message: "This job has already been paid for or published"
       });
     }
 
-    const existingPendingPayment = await Payment.findOne({
+    // Do not stack prompts on the customer's phone.
+    const recentPending = await Payment.findOne({
       jobId: job._id,
-      status: "pending"
+      status: "pending",
+      createdAt: { $gt: new Date(Date.now() - PROMPT_ACTIVE_MS) }
     });
-
-    if (existingPendingPayment) {
+    if (recentPending) {
       return res.status(409).json({
         success: false,
-        message: "A payment request is already pending. Check the payment status before trying again.",
-        paymentId: existingPendingPayment._id
+        message: "A payment prompt was just sent. Please complete it on your phone or wait a minute and try again",
+        paymentId: recentPending._id
       });
     }
 
-    const amount = Number(process.env.JOB_POSTING_FEE);
-    if (!Number.isInteger(amount) || amount < 1) {
-      throw new Error("Invalid job posting fee configuration");
-    }
+    // The amount is decided here on the server, never by the browser.
+    const amount = getJobPostingFee();
 
     payment = await Payment.create({
       jobId: job._id,
-      phoneNumber: String(phoneNumber),
+      employer: user._id,
+      phoneNumber: phone,
       amount,
       status: "pending"
     });
@@ -71,73 +107,81 @@ export const initiatePayment = async (req, res) => {
     job.paymentStatus = "pending";
     await job.save();
 
-    const result = await initiateStkPush({
-      phoneNumber,
-      jobId: job._id
-    });
+    const result = await initiateStkPush({ phone, jobId: job._id });
 
+    // Daraja's IDs are how the callback finds this payment again.
     payment.checkoutRequestId = result.CheckoutRequestID;
     payment.merchantRequestId = result.MerchantRequestID;
     await payment.save();
 
     return res.status(200).json({
       success: true,
-      message: result.CustomerMessage || "M-Pesa prompt sent. Enter your M-Pesa PIN to complete payment.",
+      message: result.CustomerMessage || "STK Push request initiated",
       paymentId: payment._id,
-      checkoutRequestId: payment.checkoutRequestId,
-      amount
+      checkoutRequestId: payment.checkoutRequestId
     });
+
   } catch (error) {
     console.error("Payment initiation failed:", error.message);
 
+    // Daraja never accepted the request: mark it failed and release the job.
     if (payment && !payment.checkoutRequestId) {
-      payment.status = "failed";
-      payment.resultDescription = error.message;
-      await payment.save().catch((saveError) => {
-        console.error("Could not update failed payment:", saveError.message);
-      });
+      await Payment.updateOne(
+        { _id: payment._id, status: "pending" },
+        { status: "failed", resultDescription: "STK Push initiation failed" }
+      ).catch((e) => console.error("Could not update payment:", e.message));
 
-      await Job.findByIdAndUpdate(payment.jobId, {
-        paymentStatus: "unpaid",
-        isPublished: false
-      }).catch((saveError) => {
-        console.error("Could not reset job payment status:", saveError.message);
-      });
+      const stillPending = await Payment.exists({ jobId: payment.jobId, status: "pending" });
+      await Job.updateOne(
+        { _id: payment.jobId, paymentStatus: { $ne: "paid" } },
+        { paymentStatus: stillPending ? "pending" : "unpaid" }
+      ).catch((e) => console.error("Could not reset job status:", e.message));
     }
 
     return res.status(502).json({
       success: false,
-      message: error.message || "Could not initiate M-Pesa payment"
+      message: "Could not initiate M-Pesa payment. Please try again"
     });
   }
 };
 
 export const getPaymentStatus = async (req, res) => {
   try {
-    const { user } = req;
-    const { jobId } = req.params;
-
-    const job = await Job.findById(jobId).select("employer paymentStatus isPublished");
-    if (!job) {
-      return res.status(404).json({ success: false, message: "Job not found" });
+    if (!isValidId(req.params.id)) {
+      return res.status(404).json({ success: false, message: "Payment not found" });
     }
 
-    if (String(job.employer) !== String(user._id)) {
-      return res.status(403).json({ success: false, message: "You are not allowed to view this payment" });
+    // Employers can only look at their own payments.
+    let payment = await Payment.findOne({ _id: req.params.id, employer: req.user._id });
+
+    if (!payment) {
+      return res.status(404).json({ success: false, message: "Payment not found" });
     }
 
-    const payment = await Payment.findOne({ jobId })
-      .sort({ createdAt: -1 })
-      .select("amount status mpesaReceiptNumber resultDescription createdAt");
+    // Callback late (or lost)? Ask Safaricom directly and settle with the answer.
+    const age = Date.now() - new Date(payment.createdAt).getTime();
+    if (payment.status === "pending" && payment.checkoutRequestId && age > QUERY_AFTER_MS) {
+      const outcome = await queryStkStatus(payment.checkoutRequestId).catch(() => null);
+      if (outcome) {
+        payment = await settlePayment(payment, outcome);
+      }
+    }
+
+    const job = await Job.findById(payment.jobId).select("paymentStatus isPublished");
 
     return res.status(200).json({
       success: true,
-      jobPaymentStatus: job.paymentStatus,
-      isPublished: job.isPublished,
-      payment
+      payment: {
+        _id: payment._id,
+        status: payment.status,
+        amount: payment.amount,
+        receipt: payment.mpesaReceiptNumber,
+        message: payment.resultDescription
+      },
+      job: job ? { paymentStatus: job.paymentStatus, isPublished: job.isPublished } : null
     });
   } catch (error) {
-    console.error("Payment status lookup failed:", error.message);
-    return res.status(500).json({ success: false, message: "Could not retrieve payment status" });
+    console.error("Payment status error:", error.message);
+    return res.status(500).json({ success: false, message: "Something went wrong" });
   }
 };

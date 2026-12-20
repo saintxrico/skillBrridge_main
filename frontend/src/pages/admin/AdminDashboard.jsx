@@ -5,7 +5,7 @@ import { useSelector } from "react-redux";
 
 const AdminDashboard = () => {
 
-    const [datas, setData] = useState([]);
+    const [datas, setData] = useState(null);
     const backendLink = useSelector((state) => state.prod.link);
 
     useEffect(() => {
@@ -20,7 +20,7 @@ const AdminDashboard = () => {
                 //console.log(response.data);
             }
             catch (error) {
-                toast.error(error?.response.data.message || "Cannot fetch details");
+                toast.error(error?.response?.data?.message || "Cannot fetch details");
             }
         }
         fetchData();
@@ -75,6 +75,26 @@ const AdminDashboard = () => {
                             )
                         }
                         <small className="text-muted">Registered candidates</small>
+                    </div>
+                </div>
+            </div>
+
+            <div className="row g-3 mb-4">
+                <div className="col-md-6">
+                    <div className="p-3 border rounded-3">
+                        <p className="text-muted mb-2">Published Jobs</p>
+                        <h3 className="fw-bold mb-0">{datas ? datas.publishedJobs : "--"}</h3>
+                        <small className="text-muted">Paid for and visible to job seekers</small>
+                    </div>
+                </div>
+
+                <div className="col-md-6">
+                    <div className="p-3 border rounded-3">
+                        <p className="text-muted mb-2">M-Pesa Revenue</p>
+                        <h3 className="fw-bold mb-0">
+                            {datas ? `KES ${Number(datas.revenue).toLocaleString()}` : "--"}
+                        </h3>
+                        <small className="text-muted">Job posting fees received via Daraja</small>
                     </div>
                 </div>
             </div>

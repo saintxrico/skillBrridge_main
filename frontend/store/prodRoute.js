@@ -1,12 +1,12 @@
 import { createSlice } from "@reduxjs/toolkit";
 import config from "../config/config.js";
 
-const mode = import.meta.env.MODE;
+const mode = import.meta.env.MODE; //Gets the current environment mode (development, production, or custom mode).
 
 const prodSlice = createSlice({
     name: "prod",
     initialState: {
-        link: import.meta.env.VITE_API_URL || config[mode].apiUrl
+        link: (config[mode] ?? config.production).apiUrl
     }
 });
 

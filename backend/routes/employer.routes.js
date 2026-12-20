@@ -29,6 +29,7 @@ router.get("/fetch-jobs",
 //count jobs
 router.get("/dashboard-data",
     authMiddleware.verifyToken,
+    authMiddleware.authorizeRole("employer"),
     dashboardData);
 
 //update jobs

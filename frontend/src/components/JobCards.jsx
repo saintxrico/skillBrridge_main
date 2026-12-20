@@ -7,7 +7,7 @@ const JobCards = ({ allJobs }) => {
             <div className="row mt-2">
                 {
                     allJobs.map((job) => (
-                        <div className=" col-lg-4 mb-4" key={job.id}>
+                        <div className=" col-lg-4 mb-4" key={job._id}>
                             <div className="card h-100 border-0 shadow-sm rounded-4 p-3">
 
                                 {/* Job Title + Type */}
@@ -17,7 +17,7 @@ const JobCards = ({ allJobs }) => {
                                     </h5>
 
                                     <span className="fw-bold text-danger">
-                                        {job.discretion}
+                                        {job.employmentType}
                                     </span>
                                 </div>
 
@@ -45,7 +45,7 @@ const JobCards = ({ allJobs }) => {
 
                                     <Link 
                                     className="btn btn-primary btn-sm rounded-pill px-3"
-                                    to={`/job-details/${job.id}`}
+                                    to={`/job-details/${job._id}`}
                                     >
                                         More Details
                                     </Link>

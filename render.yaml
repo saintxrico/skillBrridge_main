@@ -1,0 +1,25 @@
+# Optional Render blueprint. Secrets are entered in the Render dashboard (sync: false).
+services:
+  - type: web
+    name: skillbrridge-main
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: FRONTEND_URL, sync: false }
+      - { key: MONGO_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }
+      - { key: CLOUDINARY_CLOUD_NAME, sync: false }
+      - { key: CLOUDINARY_API_KEY, sync: false }
+      - { key: CLOUDINARY_API_SECRET, sync: false }
+      - { key: DARAJA_BASE_URL, sync: false }
+      - { key: DARAJA_CONSUMER_KEY, sync: false }
+      - { key: DARAJA_CONSUMER_SECRET, sync: false }
+      - { key: DARAJA_SHORTCODE, sync: false }
+      - { key: DARAJA_PASSKEY, sync: false }
+      - { key: DARAJA_CALLBACK_URL, sync: false }
+      - { key: DARAJA_CALLBACK_SECRET, sync: false }
+      - { key: JOB_POSTING_FEE, value: "10" }

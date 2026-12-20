@@ -1,5 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
+import { useSelector } from "react-redux";
 import {
     FaMapMarkerAlt,
     FaPhoneAlt,
@@ -13,6 +14,7 @@ const Contact = () => {
     const [phone, setPhone] = useState("");
     const [message, setMessage] = useState("");
     const [loading, setLoading] = useState(false);
+    const backendLink = useSelector((state) => state.prod.link);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -31,19 +33,21 @@ const Contact = () => {
 
         setLoading(true);
 
-        fetch("http://localhost:4000/contact", {
+        fetch(`${backendLink}/api/v1/public/contact`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify(messages)
         })
-            .then((response) => {
+            .then(async (response) => {
+                const data = await response.json().catch(() => ({}));
+
                 if (!response.ok) {
-                    throw new Error("Unable to send your message. Please try again.");
+                    throw new Error(data.message || "Unable to send your message. Please try again.");
                 }
 
-                return response.json();
+                return data;
             })
             .then(() => {
                 toast.success("Message sent successfully!");

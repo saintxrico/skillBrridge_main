@@ -18,7 +18,7 @@ const Jobs = () => {
                 setLoading(true);
 
                 const response = await axios.get(
-                    `${backendLink}/api/v1/jobseeker/all-jobs`,
+                    `${backendLink}/api/v1/admin/jobs`,
                     {
                         withCredentials: true
                     }
@@ -88,7 +88,7 @@ const Jobs = () => {
                 /* Jobs List */
                 <div className="row g-3">
 
-                    {jobs.map((job, index) => (
+                    {jobs.map((job) => (
 
                         <div className="col-12" key={job._id}>
 

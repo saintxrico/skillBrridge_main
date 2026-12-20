@@ -9,6 +9,14 @@ const paymentSchema = new mongoose.Schema(
       required: true
     },
 
+    // The employer who started the payment (used to stop others reading its status).
+    employer: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true
+    },
+
     phoneNumber: {
       type: String,
       required: true

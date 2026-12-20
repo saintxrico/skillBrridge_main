@@ -12,7 +12,7 @@ const JobPost = () => {
     const [jobDescription, setDecription] = useState("");
     const [jobRequirements, setRequirements] = useState("");
     const [experience, setExperience] = useState("");
-    const [deadline, setDeadline] = useState("");
+    const [deadline, setDeadline] = useState();
     const [loading, setLoading] = useState(false);
 
     const backendLink = useSelector((state) => state.prod.link);
@@ -32,7 +32,7 @@ const JobPost = () => {
         }
         catch (error) {
             //console.log(error.response)
-            toast.error(error.response?.data?.message || "Could not create the job.");
+            toast.error(error.response?.data?.message || "Could not post the job");
             setLoading(false);
         }
         finally {
@@ -144,7 +144,7 @@ const JobPost = () => {
                                 className="btn text-white px-4"
                                 style={{ backgroundColor: "#3368A0" }}
                             >
-                                Create Job
+                                Publish Job
                             </button>
                         ) : (
                             <button
@@ -153,7 +153,7 @@ const JobPost = () => {
                                 className="btn text-white px-4"
                                 style={{ backgroundColor: "#d0e418" }}
                             >
-                                Creating Job  . . .
+                                Publishing Job  . . .
                             </button>
                         )
                     }
